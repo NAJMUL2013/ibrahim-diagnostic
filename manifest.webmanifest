@@ -1,8 +1,8 @@
 {
-  "name": "ইব্রাহিম ডায়াগনস্টিক সেন্টার",
+  "name": "ইব্রাহিম ডায়াগনস্টিক সেন্টার — স্টাফ অ্যাপ",
   "short_name": "ইব্রাহিম ডায়াগনস্টিক",
   "lang": "bn",
-  "start_url": "./index.html",
+  "start_url": "./app.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
