@@ -71,6 +71,17 @@ section{ padding:54px 0 6px; }
 .row b{ min-width:92px; color:var(--teal-d); }
 .row a{ color:var(--teal-d); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .note{ margin-top:14px; font-size:14px; color:var(--muted); }
+form.book{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+form.book .full{ grid-column:1/-1; }
+form.book label{ display:block; font-weight:700; font-size:14px; margin-bottom:5px; color:var(--teal-d); }
+form.book input, form.book select, form.book textarea{ width:100%; font:inherit; font-size:16px; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); }
+form.book input:focus, form.book select:focus, form.book textarea:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 3px rgba(11,110,110,.15); }
+form.book .hp{ position:absolute; left:-9999px; }
+@media (max-width:640px){ form.book{ grid-template-columns:1fr; } }
+.msg{ margin-top:14px; padding:14px 16px; border-radius:12px; font-weight:600; display:none; }
+.msg.ok{ display:block; background:#E3F4EA; color:#14573A; border:1px solid #B7DFC8; }
+.msg.err{ display:block; background:#FBE9E6; color:#8E2B1A; border:1px solid #F0C2BA; }
+.btn.accent{ background:var(--accent); color:#fff; border:0; cursor:pointer; font-family:inherit; }
 footer{ margin-top:56px; background:#0B2E2E; color:#CFE3E3; }
 footer .wrap{ padding:26px 18px; display:flex; gap:14px; justify-content:space-between; flex-wrap:wrap; font-size:14px; align-items:center; }
 footer a{ color:#fff; font-weight:700; }
@@ -97,14 +108,23 @@ var SITE = {
   email: "",                                      /* ফাঁকা রাখলে দেখাবে না */
   mapQuery: "Porangonj Bazar, Sadar, Mymensingh", /* গুগল ম্যাপে খোঁজার লেখা */
   services: [
-    { icon:"drop",  title:"প্যাথলজি / ল্যাব টেস্ট", text:"রক্ত, প্রস্রাব, পায়খানাসহ বিভিন্ন পরীক্ষা। রিপোর্ট ছাপানো ও পরিষ্কার।" },
+    { icon:"drop",  title:"প্যাথলজি / ল্যাব টেস্ট", text:"রক্ত, প্রস্রাবসহ বিভিন্ন পরীক্ষা। রিপোর্ট ছাপানো ও পরিষ্কার।" },
     { icon:"wave",  title:"আল্ট্রাসনোগ্রাম (USG)", text:"হোল অ্যাবডোমেন, লোয়ার অ্যাবডোমেন ও প্রেগন্যান্সি/পি.পি. স্ক্যান।" },
     { icon:"heart", title:"ইসিজি (ECG)",           text:"হৃদযন্ত্রের কার্যকলাপ পরীক্ষা।" },
     { icon:"steth", title:"ডাক্তার ভিজিট",          text:"সিরিয়াল নিয়ে ডাক্তার দেখানোর সুবিধা।" }
   ],
   tests: ["HB%","ESR","CBC","Blood Sugar (RBS/FBS/2HABF)","S. Creatinine","S. Urea","S. Bilirubin","SGPT","ALP","Lipid Profile","S. Calcium","Uric Acid","S. Electrolyte","Widal Test","ASO Titer","HBs-Ag","VDRL","R/A","CRP","ICT for Kala-Azar","H. Pylori","Dengue (NS1, IgG/IgM)","Blood Group","IgE","TSH","FT4","HbA1c","Urine R/E","Urine Pregnancy Test","ECG","USG"],
   testNote: "তালিকার বাইরের কোনো পরীক্ষার জন্য ফোনে জেনে নিন।",
-  appLink: "app.html"                             /* স্টাফ লগইন (অ্যাপ) */
+  appLink: "app.html",                            /* স্টাফ লগইন (অ্যাপ) */
+  /* ---- অনলাইন সিরিয়াল ---- */
+  doctors: [                                      /* ডাক্তারের তালিকা — নিজে লিখুন; ফাঁকা থাকলে "যেকোনো ডাক্তার" দেখাবে */
+    { name:"ডাঃ কামরুল ইসলাম",
+      special:"যৌন ও শিশু রোগে অভিজ্ঞ",
+      lines:["এম.বি.বি.এস (ময়মনসিংহ মেডিকেল কলেজ), বিসিএস (স্বাস্থ্য)","এমডি কার্ডিওলজি (ইনকোর্স)","এক্স মেডিকেল অফিসার","জাতীয় হৃদরোগ ইনস্টিটিউট ও হাসপাতাল, ঢাকা। ময়মনসিংহ মেডিকেল কলেজ ও হাসপাতাল, ময়মনসিংহ।"],
+      reg:"বিএমডিসি রেজি: নং-৮৬৫৪০",
+      info:"যৌন ও শিশু রোগ" },
+  ],
+  bookingEndpoint: ""                             /* Google Apps Script ওয়েব অ্যাপের ঠিকানা (ফাঁকা থাকলে শুধু WhatsApp-এ যাবে) */
 };
 </script>
 
@@ -113,7 +133,9 @@ var SITE = {
     <a class="brand" href="#top"><img id="tLogo" src="icon-192.png" alt="logo" /><span id="tName"></span></a>
     <nav class="nav">
       <a href="#services" class="hide-m">সেবা</a>
+      <a href="#doctors" class="hide-m">ডাক্তার</a>
       <a href="#tests" class="hide-m">পরীক্ষা</a>
+      <a href="#book">সিরিয়াল</a>
       <a href="#contact">যোগাযোগ</a>
     </nav>
   </div>
@@ -140,11 +162,39 @@ var SITE = {
     </div>
   </section>
 
+  <section id="doctors">
+    <div class="wrap">
+      <div class="sec-h"><h2>আমাদের ডাক্তার</h2><span>DOCTORS</span></div>
+      <div class="grid" id="docList"></div>
+    </div>
+  </section>
+
   <section id="tests">
     <div class="wrap">
       <div class="sec-h"><h2>যেসব পরীক্ষা হয়</h2><span>TESTS</span></div>
       <p class="lead" id="testNote"></p>
       <div class="chips" id="chips"></div>
+    </div>
+  </section>
+
+  <section id="book">
+    <div class="wrap">
+      <div class="sec-h"><h2>অনলাইনে সিরিয়াল নিন</h2><span>BOOK A SERIAL</span></div>
+      <p class="lead">ফর্মটি পূরণ করে পাঠান। ক্লিনিক ফোন বা মেসেজে আপনার সিরিয়াল নিশ্চিত করবে। <b>এটি সিরিয়ালের অনুরোধ, নিশ্চিতকরণ ক্লিনিকের কাছ থেকে আসার পর সিরিয়াল ধরা হবে।</b></p>
+      <div class="card">
+        <form class="book" id="bookForm" novalidate>
+          <div><label for="bName">রোগীর নাম *</label><input id="bName" autocomplete="name" required /></div>
+          <div><label for="bAge">বয়স</label><input id="bAge" inputmode="numeric" placeholder="যেমন: 35" /></div>
+          <div><label for="bPhone">মোবাইল নম্বর *</label><input id="bPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" required /></div>
+          <div><label for="bDoc">ডাক্তার</label><select id="bDoc"></select></div>
+          <div><label for="bDate">কোন তারিখে আসতে চান</label><input id="bDate" type="date" /></div>
+          <div><label for="bType">কী প্রয়োজন</label><select id="bType"><option>ডাক্তার দেখানো</option><option>ল্যাব টেস্ট</option><option>আল্ট্রাসনোগ্রাম (USG)</option><option>ইসিজি (ECG)</option></select></div>
+          <div class="full"><label for="bNote">অতিরিক্ত তথ্য (ঐচ্ছিক)</label><textarea id="bNote" rows="2"></textarea></div>
+          <input class="hp" id="bHp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <div class="full cta"><button type="submit" class="btn accent" id="bBtn">📨 সিরিয়াল অনুরোধ পাঠান</button><a class="btn solid" id="bWa" target="_blank" rel="noopener">💬 WhatsApp-এ পাঠান</a></div>
+        </form>
+        <div class="msg" id="bMsg"></div>
+      </div>
     </div>
   </section>
 
@@ -189,12 +239,19 @@ var SITE = {
   document.title = S.nameBn+" — "+S.nameEn;
   $("tName").textContent = S.nameBn; $("hName").textContent = S.nameBn; $("hEn").textContent = S.nameEn; $("hTag").textContent = S.tagline;
   $("fName").textContent = S.nameBn; $("yr").textContent = new Date().getFullYear(); $("testNote").textContent = S.testNote; $("staff").href = S.appLink;
-  var cta = "";
-  if(main) cta += '<a class="btn primary" href="tel:'+esc(main.replace(/\s/g,""))+'">📞 কল করুন</a>';
+  var cta = '<a class="btn primary" href="#book">🗓️ সিরিয়াল নিন</a>';
+  if(main) cta += '<a class="btn ghost" href="tel:'+esc(main.replace(/\s/g,""))+'">📞 কল করুন</a>';
   if(main) cta += '<a class="btn ghost" href="https://wa.me/'+intl(main)+'" target="_blank" rel="noopener">💬 WhatsApp</a>';
   cta += '<a class="btn ghost" href="#contact">📍 ঠিকানা</a>';
   $("hCta").innerHTML = cta;
   $("svc").innerHTML = S.services.map(function(s){ return '<div class="card"><div class="ic">'+(ICONS[s.icon]||ICONS.drop)+'</div><h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p></div>'; }).join("");
+  $("docList").innerHTML = (S.doctors||[]).map(function(d){
+    return '<div class="card"><div style="font-size:13px;font-weight:700;color:var(--accent)">'+esc(d.special||"")+'</div>'
+      +'<h3 style="margin:4px 0 8px;font-size:21px;color:var(--teal-d)">'+esc(d.name)+'</h3>'
+      +(d.lines||[]).map(function(l){ return '<div style="font-size:15px;line-height:1.55;margin-bottom:3px">'+esc(l)+'</div>'; }).join("")
+      +(d.reg?'<div style="margin-top:8px;font-weight:700;font-size:14px;color:var(--muted)">'+esc(d.reg)+'</div>':'')+'</div>';
+  }).join("");
+  if(!(S.doctors||[]).length) $("doctors").style.display="none";
   $("chips").innerHTML = S.tests.map(function(t){ return '<span class="chip">'+esc(t)+'</span>'; }).join("");
   var info = '<h3>'+esc(S.nameBn)+'</h3><div class="row"><b>ঠিকানা</b><span>'+esc(S.addressBn)+'<br/><small style="color:var(--muted)">'+esc(S.addressEn)+'</small></span></div>';
   info += '<div class="row"><b>মোবাইল</b><span>'+S.phones.map(function(p){ return '<a href="tel:'+esc(p.replace(/\s/g,""))+'">'+esc(p)+'</a>'; }).join("<br/>")+'</span></div>';
@@ -203,6 +260,42 @@ var SITE = {
   $("cInfo").innerHTML = info;
   $("mapBtn").href = "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(S.mapQuery);
   if(main) $("fab").innerHTML = '<a href="tel:'+esc(main.replace(/\s/g,""))+'">📞 কল করুন</a>';
+  /* ---- অনলাইন সিরিয়াল ফর্ম ---- */
+  var docSel = $("bDoc"), dOpts = '<option value="">যেকোনো ডাক্তার</option>';
+  (S.doctors||[]).forEach(function(d){ dOpts += '<option value="'+esc(d.name)+'">'+esc(d.name)+(d.info?' — '+esc(d.info):'')+'</option>'; });
+  docSel.innerHTML = dOpts;
+  var dt = $("bDate"), now = new Date(), pad = function(n){ return (n<10?"0":"")+n; };
+  var todayIso = now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate()); dt.min = todayIso; dt.value = todayIso;
+  function bn2en(t){ return String(t).replace(/[০-৯]/g,function(c){ return "০১২৩৪৫৬৭৮৯".indexOf(c); }); }
+  function data(){
+    return { name:$("bName").value.trim(), age:bn2en($("bAge").value.trim()), phone:bn2en($("bPhone").value).replace(/[^\d]/g,""), doctor:docSel.value, date:dt.value, type:$("bType").value, note:$("bNote").value.trim() };
+  }
+  function waText(d){
+    return "সিরিয়াল অনুরোধ — "+S.nameBn+"\nরোগী: "+d.name+(d.age?" ("+d.age+" বছর)":"")+"\nমোবাইল: "+d.phone+"\nপ্রয়োজন: "+d.type+(d.doctor?"\nডাক্তার: "+d.doctor:"")+"\nতারিখ: "+d.date+(d.note?"\nনোট: "+d.note:"");
+  }
+  function valid(d){
+    if(!d.name){ show("err","রোগীর নাম লিখুন"); return false; }
+    if(!/^01\d{9}$/.test(d.phone)){ show("err","সঠিক মোবাইল নম্বর লিখুন (যেমন 01XXXXXXXXX)"); return false; }
+    return true;
+  }
+  function show(kind, text){ var m=$("bMsg"); m.className="msg "+kind; m.textContent=text; m.scrollIntoView({behavior:"smooth", block:"nearest"}); }
+  function waLink(d){ return "https://wa.me/"+intl(main)+"?text="+encodeURIComponent(waText(d)); }
+  $("bWa").addEventListener("click", function(ev){
+    var d = data(); if(!valid(d)){ ev.preventDefault(); return; }
+    this.href = waLink(d);
+  });
+  $("bookForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    if($("bHp").value) return; /* বট ধরার ফাঁদ */
+    var d = data(); if(!valid(d)) return;
+    if(!S.bookingEndpoint){ window.open(waLink(d), "_blank"); show("ok","WhatsApp খুলেছে — সেখানে 'Send' চাপলে আপনার অনুরোধ ক্লিনিকে পৌঁছাবে।"); return; }
+    var btn = $("bBtn"); btn.disabled = true; btn.textContent = "পাঠানো হচ্ছে…";
+    fetch(S.bookingEndpoint, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(d) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার অনুরোধ পাঠানো হয়েছে"+(j.ref?" (অনুরোধ নং #"+j.ref+")":"")+"। ক্লিনিক ফোন বা মেসেজে সিরিয়াল নিশ্চিত করবে।"); $("bookForm").reset(); dt.value = todayIso; })
+      .catch(function(){ show("err","পাঠানো যায়নি। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); })
+      .then(function(){ btn.disabled=false; btn.textContent="📨 সিরিয়াল অনুরোধ পাঠান"; });
+  });
   /* সার্চ ইঞ্জিনের জন্য কাঠামোবদ্ধ তথ্য */
   var ld = { "@context":"https://schema.org", "@type":"MedicalClinic", "name":S.nameEn, "alternateName":S.nameBn, "telephone":main, "address":{ "@type":"PostalAddress", "streetAddress":S.addressEn } };
   var el = document.createElement("script"); el.type="application/ld+json"; el.textContent = JSON.stringify(ld); document.head.appendChild(el);
