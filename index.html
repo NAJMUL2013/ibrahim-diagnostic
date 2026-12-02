@@ -30,6 +30,9 @@ a{ color:inherit; text-decoration:none; }
 .nav{ margin-left:auto; display:flex; gap:4px; }
 .nav a{ padding:8px 12px; border-radius:8px; font-size:14px; font-weight:600; color:var(--muted); }
 .nav a:hover{ background:#E9F3F3; color:var(--teal-d); }
+.nav a.staff-btn{ background:var(--teal); color:#fff; padding:9px 14px; font-size:15px; font-weight:800; white-space:nowrap; }
+.nav a.staff-btn:hover{ background:var(--teal-d); color:#fff; }
+footer .wrap{ padding-bottom:90px; }
 @media (max-width:640px){ .nav a.hide-m{ display:none; } }
 /* hero */
 .hero{ background:
@@ -115,6 +118,7 @@ var SITE = {
   ],
   tests: ["HB%","ESR","CBC","Blood Sugar (RBS/FBS/2HABF)","S. Creatinine","S. Urea","S. Bilirubin","SGPT","ALP","Lipid Profile","S. Calcium","Uric Acid","S. Electrolyte","Widal Test","ASO Titer","HBs-Ag","VDRL","R/A","CRP","ICT for Kala-Azar","H. Pylori","Dengue (NS1, IgG/IgM)","Blood Group","IgE","TSH","FT4","HbA1c","Urine R/E","Urine Pregnancy Test","ECG","USG"],
   testNote: "তালিকার বাইরের কোনো পরীক্ষার জন্য ফোনে জেনে নিন।",
+  bookingWhatsApp: "01910-211699",                /* সিরিয়ালের WhatsApp নম্বর */
   appLink: "app.html",                            /* স্টাফ লগইন (অ্যাপ) */
   /* ---- অনলাইন সিরিয়াল ---- */
   doctors: [                                      /* ডাক্তারের তালিকা — নিজে লিখুন; ফাঁকা থাকলে "যেকোনো ডাক্তার" দেখাবে */
@@ -136,7 +140,8 @@ var SITE = {
       <a href="#doctors" class="hide-m">ডাক্তার</a>
       <a href="#tests" class="hide-m">পরীক্ষা</a>
       <a href="#book">সিরিয়াল</a>
-      <a href="#contact">যোগাযোগ</a>
+      <a href="#contact" class="hide-m">যোগাযোগ</a>
+      <a id="staffTop" class="staff-btn" href="app.html">🔐 স্টাফ লগইন</a>
     </nav>
   </div>
 </header>
@@ -188,6 +193,7 @@ var SITE = {
           <div><label for="bPhone">মোবাইল নম্বর *</label><input id="bPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" required /></div>
           <div><label for="bDoc">ডাক্তার</label><select id="bDoc"></select></div>
           <div><label for="bDate">কোন তারিখে আসতে চান</label><input id="bDate" type="date" /></div>
+          <div><label for="bTime">কোন সময়ে আসতে চান</label><input id="bTime" type="time" /></div>
           <div><label for="bType">কী প্রয়োজন</label><select id="bType"><option>ডাক্তার দেখানো</option><option>ল্যাব টেস্ট</option><option>আল্ট্রাসনোগ্রাম (USG)</option><option>ইসিজি (ECG)</option></select></div>
           <div class="full"><label for="bNote">অতিরিক্ত তথ্য (ঐচ্ছিক)</label><textarea id="bNote" rows="2"></textarea></div>
           <input class="hp" id="bHp" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -238,10 +244,11 @@ var SITE = {
   var main = S.phones[0] || "";
   document.title = S.nameBn+" — "+S.nameEn;
   $("tName").textContent = S.nameBn; $("hName").textContent = S.nameBn; $("hEn").textContent = S.nameEn; $("hTag").textContent = S.tagline;
-  $("fName").textContent = S.nameBn; $("yr").textContent = new Date().getFullYear(); $("testNote").textContent = S.testNote; $("staff").href = S.appLink;
+  $("fName").textContent = S.nameBn; $("yr").textContent = new Date().getFullYear(); $("testNote").textContent = S.testNote; $("staff").href = S.appLink; $("staffTop").href = S.appLink;
   var cta = '<a class="btn primary" href="#book">🗓️ সিরিয়াল নিন</a>';
   if(main) cta += '<a class="btn ghost" href="tel:'+esc(main.replace(/\s/g,""))+'">📞 কল করুন</a>';
-  if(main) cta += '<a class="btn ghost" href="https://wa.me/'+intl(main)+'" target="_blank" rel="noopener">💬 WhatsApp</a>';
+  var wa = S.bookingWhatsApp || main;
+  if(wa) cta += '<a class="btn ghost" href="https://wa.me/'+intl(wa)+'" target="_blank" rel="noopener">💬 WhatsApp</a>';
   cta += '<a class="btn ghost" href="#contact">📍 ঠিকানা</a>';
   $("hCta").innerHTML = cta;
   $("svc").innerHTML = S.services.map(function(s){ return '<div class="card"><div class="ic">'+(ICONS[s.icon]||ICONS.drop)+'</div><h3>'+esc(s.title)+'</h3><p>'+esc(s.text)+'</p></div>'; }).join("");
@@ -254,6 +261,7 @@ var SITE = {
   if(!(S.doctors||[]).length) $("doctors").style.display="none";
   $("chips").innerHTML = S.tests.map(function(t){ return '<span class="chip">'+esc(t)+'</span>'; }).join("");
   var info = '<h3>'+esc(S.nameBn)+'</h3><div class="row"><b>ঠিকানা</b><span>'+esc(S.addressBn)+'<br/><small style="color:var(--muted)">'+esc(S.addressEn)+'</small></span></div>';
+  info += '<div class="row"><b>WhatsApp</b><span><a href="https://wa.me/'+intl(S.bookingWhatsApp||main)+'" target="_blank" rel="noopener">'+esc(S.bookingWhatsApp||main)+'</a></span></div>';
   info += '<div class="row"><b>মোবাইল</b><span>'+S.phones.map(function(p){ return '<a href="tel:'+esc(p.replace(/\s/g,""))+'">'+esc(p)+'</a>'; }).join("<br/>")+'</span></div>';
   if(S.hours) info += '<div class="row"><b>সময়</b><span>'+esc(S.hours)+'</span></div>';
   if(S.email) info += '<div class="row"><b>ইমেইল</b><span><a href="mailto:'+esc(S.email)+'">'+esc(S.email)+'</a></span></div>';
@@ -266,12 +274,16 @@ var SITE = {
   docSel.innerHTML = dOpts;
   var dt = $("bDate"), now = new Date(), pad = function(n){ return (n<10?"0":"")+n; };
   var todayIso = now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate()); dt.min = todayIso; dt.value = todayIso;
+  var tm = $("bTime"); tm.value = pad(now.getHours())+":"+pad(now.getMinutes());
+  function fmtTime(v){ if(!v) return ""; var p=v.split(":"), h=+p[0], m=p[1], ap=h>=12?"PM":"AM"; h=h%12||12; return h+":"+m+" "+ap; }
+  function fmtDate(v){ if(!v) return ""; var p=v.split("-"); return p[2]+"/"+p[1]+"/"+p[0]; }
+  function sentNow(){ var n=new Date(); return pad(n.getDate())+"/"+pad(n.getMonth()+1)+"/"+n.getFullYear()+", "+fmtTime(pad(n.getHours())+":"+pad(n.getMinutes())); }
   function bn2en(t){ return String(t).replace(/[০-৯]/g,function(c){ return "০১২৩৪৫৬৭৮৯".indexOf(c); }); }
   function data(){
-    return { name:$("bName").value.trim(), age:bn2en($("bAge").value.trim()), phone:bn2en($("bPhone").value).replace(/[^\d]/g,""), doctor:docSel.value, date:dt.value, type:$("bType").value, note:$("bNote").value.trim() };
+    return { name:$("bName").value.trim(), age:bn2en($("bAge").value.trim()), phone:bn2en($("bPhone").value).replace(/[^\d]/g,""), doctor:docSel.value, date:dt.value, time:tm.value, sentAt:sentNow(), type:$("bType").value, note:$("bNote").value.trim() };
   }
   function waText(d){
-    return "সিরিয়াল অনুরোধ — "+S.nameBn+"\nরোগী: "+d.name+(d.age?" ("+d.age+" বছর)":"")+"\nমোবাইল: "+d.phone+"\nপ্রয়োজন: "+d.type+(d.doctor?"\nডাক্তার: "+d.doctor:"")+"\nতারিখ: "+d.date+(d.note?"\nনোট: "+d.note:"");
+    return "সিরিয়াল অনুরোধ — "+S.nameBn+"\nরোগী: "+d.name+(d.age?" ("+d.age+" বছর)":"")+"\nমোবাইল: "+d.phone+"\nপ্রয়োজন: "+d.type+(d.doctor?"\nডাক্তার: "+d.doctor:"")+"\nআসার তারিখ: "+fmtDate(d.date)+(d.time?"\nআসার সময়: "+fmtTime(d.time):"")+"\nপাঠানোর সময়: "+d.sentAt+(d.note?"\nনোট: "+d.note:"");
   }
   function valid(d){
     if(!d.name){ show("err","রোগীর নাম লিখুন"); return false; }
@@ -279,7 +291,7 @@ var SITE = {
     return true;
   }
   function show(kind, text){ var m=$("bMsg"); m.className="msg "+kind; m.textContent=text; m.scrollIntoView({behavior:"smooth", block:"nearest"}); }
-  function waLink(d){ return "https://wa.me/"+intl(main)+"?text="+encodeURIComponent(waText(d)); }
+  function waLink(d){ return "https://wa.me/"+intl(S.bookingWhatsApp||main)+"?text="+encodeURIComponent(waText(d)); }
   $("bWa").addEventListener("click", function(ev){
     var d = data(); if(!valid(d)){ ev.preventDefault(); return; }
     this.href = waLink(d);
@@ -292,7 +304,7 @@ var SITE = {
     var btn = $("bBtn"); btn.disabled = true; btn.textContent = "পাঠানো হচ্ছে…";
     fetch(S.bookingEndpoint, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(d) })
       .then(function(r){ return r.json(); })
-      .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার অনুরোধ পাঠানো হয়েছে"+(j.ref?" (অনুরোধ নং #"+j.ref+")":"")+"। ক্লিনিক ফোন বা মেসেজে সিরিয়াল নিশ্চিত করবে।"); $("bookForm").reset(); dt.value = todayIso; })
+      .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার অনুরোধ পাঠানো হয়েছে"+(j.ref?" (অনুরোধ নং #"+j.ref+")":"")+"। ক্লিনিক ফোন বা মেসেজে সিরিয়াল নিশ্চিত করবে।"); $("bookForm").reset(); dt.value = todayIso; tm.value = pad(new Date().getHours())+":"+pad(new Date().getMinutes()); })
       .catch(function(){ show("err","পাঠানো যায়নি। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); })
       .then(function(){ btn.disabled=false; btn.textContent="📨 সিরিয়াল অনুরোধ পাঠান"; });
   });
