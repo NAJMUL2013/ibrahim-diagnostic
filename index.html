@@ -326,7 +326,7 @@ var SITE = {
     fetch(S.bookingEndpoint, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(d) })
       .then(function(r){ return r.json(); })
       .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার সিরিয়াল নম্বর: "+(j.serial||"—")+(j.ref?" (রেফারেন্স #"+j.ref+")":"")+"। অনুগ্রহ করে সময়মতো আসুন; প্রয়োজনে ক্লিনিক ফোনে জানাবে।"); $("bookForm").reset(); dt.value = todayIso; tm.value = pad(new Date().getHours())+":"+pad(new Date().getMinutes()); })
-      .catch(function(){ show("err","পাঠানো যায়নি। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); })
+      .catch(function(e){ show("err","পাঠানো যায়নি ["+String(e&&e.message||e).slice(0,60)+"]। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); })
       .then(function(){ btn.disabled=false; btn.textContent="📨 সিরিয়াল অনুরোধ পাঠান"; });
   });
   /* সার্চ ইঞ্জিনের জন্য কাঠামোবদ্ধ তথ্য */
