@@ -128,7 +128,7 @@ var SITE = {
       reg:"বিএমডিসি রেজি: নং-৮৬৫৪০",
       info:"যৌন ও শিশু রোগ" },
   ],
-  bookingEndpoint: ""                             /* Google Apps Script ওয়েব অ্যাপের ঠিকানা (ফাঁকা থাকলে শুধু WhatsApp-এ যাবে) */
+  bookingEndpoint: "https://script.google.com/macros/s/AKfycbxnPYAIJO8EAp_98RKWfROsBAii7Ag3hDseXvR8X9YAVLo2cqzDcFaEdbkvBypKdPd18A/exec"                             /* Google Apps Script ওয়েব অ্যাপের ঠিকানা (ফাঁকা থাকলে শুধু WhatsApp-এ যাবে) */
 };
 </script>
 
@@ -200,6 +200,11 @@ var SITE = {
           <div class="full cta"><button type="submit" class="btn accent" id="bBtn">📨 সিরিয়াল অনুরোধ পাঠান</button><a class="btn solid" id="bWa" target="_blank" rel="noopener">💬 WhatsApp-এ পাঠান</a></div>
         </form>
         <div class="msg" id="bMsg"></div>
+        <div class="cta" style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn solid" id="bDocFilled">📄 পূরণ করা ফরম ডাউনলোড (Word)</button>
+          <button type="button" class="btn solid" id="bDocBlank">📥 খালি ফরম ডাউনলোড (Word)</button>
+        </div>
+        <p style="font-size:13px; color:var(--muted); margin:8px 0 0;">ফাইলটি Word-এ খুলে সরাসরি লেখা/এডিট করা যায়। এডিট শেষে ক্লিনিকে পাঠাতে পারেন।</p>
       </div>
     </div>
   </section>
@@ -285,6 +290,22 @@ var SITE = {
   function waText(d){
     return "সিরিয়াল অনুরোধ — "+S.nameBn+"\nরোগী: "+d.name+(d.age?" ("+d.age+" বছর)":"")+"\nমোবাইল: "+d.phone+"\nপ্রয়োজন: "+d.type+(d.doctor?"\nডাক্তার: "+d.doctor:"")+"\nআসার তারিখ: "+fmtDate(d.date)+(d.time?"\nআসার সময়: "+fmtTime(d.time):"")+"\nপাঠানোর সময়: "+d.sentAt+(d.note?"\nনোট: "+d.note:"");
   }
+  function docHtml(d){
+    var rows = [["রোগীর নাম",d.name],["বয়স",d.age],["মোবাইল নম্বর",d.phone],["ডাক্তার",d.doctor],["আসার তারিখ",fmtDate(d.date)],["আসার সময়",fmtTime(d.time)],["প্রয়োজন",d.type],["অতিরিক্ত তথ্য",d.note]];
+    var tr = rows.map(function(r){ return '<tr><td width="32%" style="width:32%; background:#E3F1F1; font-weight:bold; padding:12px; border:1px solid #777;">'+esc(r[0])+'</td><td style="padding:12px; border:1px solid #777; height:34px;">'+esc(r[1]||"")+'</td></tr>'; }).join("");
+    return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>সিরিয়াল ফরম</title><style>body{font-family:"Nirmala UI","SolaimanLipi",Arial,sans-serif; font-size:14pt;} table{border-collapse:collapse; width:100%;}</style></head><body>'
+      +'<h2 style="text-align:center; margin:0;">'+esc(S.nameBn)+'</h2><p style="text-align:center; margin:2px 0;">'+esc(S.addressBn)+' | মোবাইল: '+esc(S.phones.join(", "))+'</p>'
+      +'<h3 style="text-align:center; margin:12px 0;">ডাক্তারের সিরিয়াল ফরম</h3><table width="100%" style="width:100%">'+tr+'</table>'
+      +'<p style="margin-top:18px;">ফরম পূরণ করে WhatsApp: '+esc(S.bookingWhatsApp||main)+' নম্বরে পাঠান।</p>'
+      +'<p style="font-size:11pt; color:#555;">ফরম তৈরির সময়: '+esc(sentNow())+'</p></body></html>';
+  }
+  function saveDoc(html, name){
+    var blob = new Blob(["\ufeff", html], { type:"application/msword" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  $("bDocBlank").addEventListener("click", function(){ saveDoc(docHtml({}), "serial-form-blank.doc"); show("ok","খালি ফরম ডাউনলোড হয়েছে। Word-এ খুলে পূরণ করুন।"); });
+  $("bDocFilled").addEventListener("click", function(){ var d = data(); if(!valid(d)) return; saveDoc(docHtml(d), "serial-form-"+(d.phone||"")+".doc"); show("ok","পূরণ করা ফরম ডাউনলোড হয়েছে। Word-এ খুলে এডিট করতে পারবেন।"); });
   function valid(d){
     if(!d.name){ show("err","রোগীর নাম লিখুন"); return false; }
     if(!/^01\d{9}$/.test(d.phone)){ show("err","সঠিক মোবাইল নম্বর লিখুন (যেমন 01XXXXXXXXX)"); return false; }
@@ -304,7 +325,7 @@ var SITE = {
     var btn = $("bBtn"); btn.disabled = true; btn.textContent = "পাঠানো হচ্ছে…";
     fetch(S.bookingEndpoint, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(d) })
       .then(function(r){ return r.json(); })
-      .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার অনুরোধ পাঠানো হয়েছে"+(j.ref?" (অনুরোধ নং #"+j.ref+")":"")+"। ক্লিনিক ফোন বা মেসেজে সিরিয়াল নিশ্চিত করবে।"); $("bookForm").reset(); dt.value = todayIso; tm.value = pad(new Date().getHours())+":"+pad(new Date().getMinutes()); })
+      .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার সিরিয়াল নম্বর: "+(j.serial||"—")+(j.ref?" (রেফারেন্স #"+j.ref+")":"")+"। অনুগ্রহ করে সময়মতো আসুন; প্রয়োজনে ক্লিনিক ফোনে জানাবে।"); $("bookForm").reset(); dt.value = todayIso; tm.value = pad(new Date().getHours())+":"+pad(new Date().getMinutes()); })
       .catch(function(){ show("err","পাঠানো যায়নি। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); })
       .then(function(){ btn.disabled=false; btn.textContent="📨 সিরিয়াল অনুরোধ পাঠান"; });
   });
