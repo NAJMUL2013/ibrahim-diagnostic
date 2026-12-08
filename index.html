@@ -128,7 +128,7 @@ var SITE = {
       reg:"বিএমডিসি রেজি: নং-৮৬৫৪০",
       info:"যৌন ও শিশু রোগ" },
   ],
-  bookingEndpoint: "https://script.google.com/macros/s/AKfycbxnPYAIJO8EAp_98RKWfROsBAii7Ag3hDseXvR8X9YAVLo2cqzDcFaEdbkvBypKdPd18A/exec"                             /* Google Apps Script ওয়েব অ্যাপের ঠিকানা (ফাঁকা থাকলে শুধু WhatsApp-এ যাবে) */
+  bookingEndpoint: "https://script.google.com/macros/s/AKfycbzr_wTDQLFVW6UxG33zPWOMQ8ZuPcxMCaWBdiPvhqyYUmsBIBpC650HdKzX7qHnMhHE/exec"                             /* Google Apps Script ওয়েব অ্যাপের ঠিকানা (ফাঁকা থাকলে শুধু WhatsApp-এ যাবে) */
 };
 </script>
 
@@ -306,6 +306,16 @@ var SITE = {
   }
   $("bDocBlank").addEventListener("click", function(){ saveDoc(docHtml({}), "serial-form-blank.doc"); show("ok","খালি ফরম ডাউনলোড হয়েছে। Word-এ খুলে পূরণ করুন।"); });
   $("bDocFilled").addEventListener("click", function(){ var d = data(); if(!valid(d)) return; saveDoc(docHtml(d), "serial-form-"+(d.phone||"")+".doc"); show("ok","পূরণ করা ফরম ডাউনলোড হয়েছে। Word-এ খুলে এডিট করতে পারবেন।"); });
+  function jsonp(url, params, ok, fail){
+    var cb = "__bk"+Date.now()+Math.floor(Math.random()*1000), sc = document.createElement("script"), fin = false;
+    var timer = setTimeout(function(){ if(fin) return; clean(); fail(new Error("সময় শেষ")); }, 25000);
+    function clean(){ fin = true; clearTimeout(timer); try{ delete window[cb]; }catch(e){ window[cb] = undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); }
+    window[cb] = function(j){ if(fin) return; clean(); ok(j); };
+    sc.onerror = function(){ if(fin) return; clean(); fail(new Error("সংযোগ হয়নি")); };
+    var q = Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]==null?"":params[k]); }).join("&");
+    sc.src = url + (url.indexOf("?")<0 ? "?" : "&") + q + "&cb=" + cb;
+    document.head.appendChild(sc);
+  }
   function valid(d){
     if(!d.name){ show("err","রোগীর নাম লিখুন"); return false; }
     if(!/^01\d{9}$/.test(d.phone)){ show("err","সঠিক মোবাইল নম্বর লিখুন (যেমন 01XXXXXXXXX)"); return false; }
@@ -323,11 +333,13 @@ var SITE = {
     var d = data(); if(!valid(d)) return;
     if(!S.bookingEndpoint){ window.open(waLink(d), "_blank"); show("ok","WhatsApp খুলেছে — সেখানে 'Send' চাপলে আপনার অনুরোধ ক্লিনিকে পৌঁছাবে।"); return; }
     var btn = $("bBtn"); btn.disabled = true; btn.textContent = "পাঠানো হচ্ছে…";
-    fetch(S.bookingEndpoint, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(d) })
-      .then(function(r){ return r.json(); })
-      .then(function(j){ if(!j.ok) throw new Error("fail"); show("ok","✅ আপনার সিরিয়াল নম্বর: "+(j.serial||"—")+(j.ref?" (রেফারেন্স #"+j.ref+")":"")+"। অনুগ্রহ করে সময়মতো আসুন; প্রয়োজনে ক্লিনিক ফোনে জানাবে।"); $("bookForm").reset(); dt.value = todayIso; tm.value = pad(new Date().getHours())+":"+pad(new Date().getMinutes()); })
-      .catch(function(e){ show("err","পাঠানো যায়নি ["+String(e&&e.message||e).slice(0,60)+"]। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); })
-      .then(function(){ btn.disabled=false; btn.textContent="📨 সিরিয়াল অনুরোধ পাঠান"; });
+    jsonp(S.bookingEndpoint, { action:"book", name:d.name, age:d.age, phone:d.phone, doctor:d.doctor, date:d.date, time:d.time, sentAt:d.sentAt, type:d.type, note:d.note }, function(j){
+      if(!j || !j.ok) return fail(new Error(j && j.error ? j.error : "fail"));
+      show("ok","✅ আপনার সিরিয়াল নম্বর: "+(j.serial||"—")+(j.ref?" (রেফারেন্স #"+j.ref+")":"")+"। অনুগ্রহ করে সময়মতো আসুন; প্রয়োজনে ক্লিনিক ফোনে জানাবে।"); $("bookForm").reset(); dt.value = todayIso; tm.value = pad(new Date().getHours())+":"+pad(new Date().getMinutes());
+      done();
+    }, fail);
+    function fail(e){ show("err","পাঠানো যায়নি ["+String(e&&e.message||e).slice(0,60)+"]। অনুগ্রহ করে নিচের 'WhatsApp-এ পাঠান' বাটন বা ফোন ব্যবহার করুন।"); done(); }
+    function done(){ btn.disabled=false; btn.textContent="📨 সিরিয়াল অনুরোধ পাঠান"; }
   });
   /* সার্চ ইঞ্জিনের জন্য কাঠামোবদ্ধ তথ্য */
   var ld = { "@context":"https://schema.org", "@type":"MedicalClinic", "name":S.nameEn, "alternateName":S.nameBn, "telephone":main, "address":{ "@type":"PostalAddress", "streetAddress":S.addressEn } };
