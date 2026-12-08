@@ -149,6 +149,8 @@ var TAB_PERMISSIONS = {
   users: [ROLES.ADMIN],
   backup: [ROLES.ADMIN],
   clinic: [ROLES.ADMIN],
+  wa: [ROLES.ADMIN, ROLES.RECEPTION],
+  onl: [ROLES.ADMIN, ROLES.RECEPTION, ROLES.LAB],
 };
 var STATUS = { PENDING: "অপেক্ষমান", READY: "রিপোর্ট রেডি", DELIVERED: "ডেলিভারি সম্পন্ন" };
 var VISIT_STATUS = { WAITING: "অপেক্ষমান", DONE: "সম্পন্ন" };
@@ -549,6 +551,8 @@ var SIDEBAR_ITEMS = [
   {key:"tests", label:"টেস্ট তালিকা", icon:"🧪"},
   {key:"doctors", label:"ডাক্তার ও কমিশন", icon:"🩺"},
   {key:"exportp", label:"রিপোর্ট এক্সপোর্ট", icon:"⬇️"},
+  {key:"onl", label:"অনলাইন সিরিয়াল", icon:"🗓️"},
+  {key:"wa", label:"WhatsApp সিরিয়াল → Excel", icon:"💬"},
   {key:"tokens", label:"টোকেন প্রিন্ট", icon:"🎫"},
   {key:"users", label:"ব্যবহারকারী", icon:"👥"},
   {key:"clinic", label:"ক্লিনিক সেটিংস", icon:"🏥"},
@@ -574,6 +578,8 @@ function renderShell(){
   else if(state.tab==="tests") content = renderTestCatalog();
   else if(state.tab==="doctors") content = renderDoctors();
   else if(state.tab==="exportp") content = renderExport();
+  else if(state.tab==="wa") content = renderWaPage();
+  else if(state.tab==="onl") content = renderOnlinePage();
   else if(state.tab==="tokens") content = renderTokenPrint();
   else if(state.tab==="users") content = renderUsers();
   else if(state.tab==="backup") content = renderBackup();
@@ -622,6 +628,8 @@ function mountShell(){
   else if(state.tab==="tests") mountTestCatalog();
   else if(state.tab==="doctors") mountDoctors();
   else if(state.tab==="exportp") mountExport();
+  else if(state.tab==="wa") mountWaPage();
+  else if(state.tab==="onl") mountOnlinePage();
   else if(state.tab==="tokens") mountTokenPrint();
   else if(state.tab==="users") mountUsers();
   else if(state.tab==="backup") mountBackup();
@@ -2396,6 +2404,203 @@ function mountExport(){
   var exportBtn = document.getElementById("ex_btn");
   if(exportBtn) exportBtn.addEventListener("click", handleExportClick);
 }
+
+/* ================= WhatsApp সিরিয়াল → Excel ================= */
+var WA_KEY = "wa-bookings";
+function waLoad(){ var a = loadKey(WA_KEY, []); return Array.isArray(a) ? a : []; }
+function waParse(text){
+  var out = [];
+  String(text||"").split(/সিরিয়াল অনুরোধ/).forEach(function(block, i){
+    if(i===0 && !/রোগী\s*:/.test(block)) return;
+    if(!/রোগী\s*:/.test(block)) return;
+    function f(label){ var m = block.match(new RegExp(label+"\\s*:\\s*([^\\n\\r]*)")); return m ? m[1].trim() : ""; }
+    var pat = f("রোগী"), age = "";
+    var am = pat.match(/\(\s*([০-৯0-9]+)\s*বছর\s*\)/);
+    if(am){ age = am[1]; pat = pat.replace(am[0], "").trim(); }
+    var phone = f("মোবাইল").replace(/[০-৯]/g, function(c){ return "০১২৩৪৫৬৭৮৯".indexOf(c); }).replace(/[^\d]/g, "");
+    var note = ""; var nm = block.match(/নোট\s*:\s*([\s\S]*)$/); if(nm) note = nm[1].trim();
+    out.push({ id:"wa"+Date.now()+"_"+Math.floor(Math.random()*1e6), name:pat, age:age, phone:phone, need:f("প্রয়োজন"), doctor:f("ডাক্তার"),
+      visitDate:f("আসার তারিখ"), visitTime:f("আসার সময়"), sentAt:f("পাঠানোর সময়"), note:note, addedAt:new Date().toISOString() });
+  });
+  return out;
+}
+function waRows(list){
+  return list.map(function(r, i){ return [i+1, r.name, r.age, r.phone, r.need, r.doctor, r.visitDate, r.visitTime, r.sentAt, r.note]; });
+}
+var WA_HEAD = ["ক্রম","রোগীর নাম","বয়স","মোবাইল","প্রয়োজন","ডাক্তার","আসার তারিখ","আসার সময়","পাঠানোর সময়","নোট"];
+/* ---- ছোট .xlsx লেখক (ইন্টারনেট ছাড়াই চলে) ---- */
+function xlCrcTable(){ var t=[], c, n, k; for(n=0;n<256;n++){ c=n; for(k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); t[n]=c>>>0; } return t; }
+function xlCrc(bytes){ var t = xlCrc.t || (xlCrc.t = xlCrcTable()), c = 0xFFFFFFFF; for(var i=0;i<bytes.length;i++) c = t[(c^bytes[i])&0xFF] ^ (c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function xlU8(str){ return new TextEncoder().encode(str); }
+function xlZip(files){
+  var chunks = [], central = [], offset = 0;
+  function u16(n){ return [n&255,(n>>>8)&255]; } function u32(n){ return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255]; }
+  files.forEach(function(f){
+    var name = xlU8(f.name), data = xlU8(f.data), crc = xlCrc(data);
+    var head = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+    chunks.push(new Uint8Array(head), name, data);
+    central.push({ name:name, crc:crc, size:data.length, offset:offset });
+    offset += head.length + name.length + data.length;
+  });
+  var cdStart = offset, cdSize = 0;
+  central.forEach(function(c){
+    var h = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c.crc), u32(c.size), u32(c.size), u16(c.name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset));
+    chunks.push(new Uint8Array(h), c.name); cdSize += h.length + c.name.length;
+  });
+  chunks.push(new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length), u32(cdSize), u32(cdStart), u16(0))));
+  return new Blob(chunks, { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+function xlEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,""); }
+function xlColName(i){ var s=""; i++; while(i>0){ var m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+function xlsxBlob(sheetName, head, rows){
+  var widths = head.length===11 ? [9,24,7,15,22,14,12,20,22,30,10] : [6,24,7,15,22,22,14,12,22,34];
+  var cols = widths.map(function(w,i){ return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join("");
+  function cell(v, ref, style){
+    if(typeof v === "number") return '<c r="'+ref+'"'+(style?' s="'+style+'"':'')+'><v>'+v+'</v></c>';
+    return '<c r="'+ref+'" t="inlineStr"'+(style?' s="'+style+'"':'')+'><is><t xml:space="preserve">'+xlEsc(v)+'</t></is></c>';
+  }
+  var xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+cols+'</cols><sheetData>';
+  xml += '<row r="1">'+head.map(function(h,i){ return cell(h, xlColName(i)+"1", 1); }).join("")+'</row>';
+  rows.forEach(function(r, ri){ xml += '<row r="'+(ri+2)+'">'+r.map(function(v,i){ return cell(i===3 ? String(v) : v, xlColName(i)+(ri+2), 0); }).join("")+'</row>'; });
+  xml += '</sheetData></worksheet>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B6E6E"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  return xlZip([
+    { name:"[Content_Types].xml", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name:"_rels/.rels", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name:"xl/workbook.xml", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+xlEsc(sheetName)+'" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { name:"xl/_rels/workbook.xml.rels", data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name:"xl/styles.xml", data:styles },
+    { name:"xl/worksheets/sheet1.xml", data:xml }
+  ]);
+}
+function waDownload(){
+  var list = waLoad(); if(!list.length) return;
+  var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+  var blob = xlsxBlob("WhatsApp সিরিয়াল", WA_HEAD, waRows(list));
+  var name = "whatsapp-serial-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+".xlsx";
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  return blob;
+}
+function renderWaPage(){
+  var list = waLoad();
+  var rows = list.map(function(r, i){
+    return '<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.age)+'</td><td>'+esc(r.phone)+'</td><td>'+esc(r.need)+'</td><td>'+esc(r.doctor)+'</td><td>'+esc(r.visitDate)+'</td><td>'+esc(r.visitTime)+'</td><td>'+esc(r.sentAt)+'</td>'+
+      '<td><button class="btn-secondary" data-action="wa-del" data-id="'+esc(r.id)+'" title="মুছুন">✕</button></td></tr>';
+  }).join("");
+  return (
+    '<div>'+
+      sectionTitle("WhatsApp সিরিয়াল → Excel", "WhatsApp-এ আসা সিরিয়ালের বার্তা পেস্ট করুন, তালিকা হবে ও .xlsx ফাইলে নামবে")+
+      '<div class="card">'+
+        '<div class="tiny-muted" style="margin-bottom:8px;">১) WhatsApp-এ বার্তাটি চেপে ধরে Copy করুন (একসাথে কয়েকটি বার্তাও চলবে)। ২) নিচের ঘরে Paste করুন। ৩) "তালিকায় যোগ করুন" চাপুন।</div>'+
+        '<textarea class="inp" id="wa_text" rows="6" placeholder="সিরিয়াল অনুরোধ — ...&#10;রোগী: ...&#10;মোবাইল: ..." style="width:100%;"></textarea>'+
+        '<div class="toolbar" style="margin-top:8px;">'+
+          '<button class="btn-primary" data-action="wa-add">➕ তালিকায় যোগ করুন</button>'+
+          '<button class="btn-primary" data-action="wa-xlsx" '+(list.length?"":"disabled")+'>⬇ Excel (.xlsx) ডাউনলোড</button>'+
+          '<button class="btn-secondary" data-action="wa-clear" '+(list.length?"":"disabled")+'>🗑 সব মুছুন</button>'+
+        '</div>'+
+        '<div id="wa_status" class="tiny-muted" style="margin-top:8px;">মোট সিরিয়াল: '+list.length+'</div>'+
+      '</div>'+
+      (list.length ? '<div class="card" style="overflow-x:auto; margin-top:12px;"><table class="tbl" style="width:100%; font-size:13.5px;"><thead><tr><th>ক্রম</th><th>নাম</th><th>বয়স</th><th>মোবাইল</th><th>প্রয়োজন</th><th>ডাক্তার</th><th>আসার তারিখ</th><th>সময়</th><th>পাঠানোর সময়</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>' : '')+
+    '</div>'
+  );
+}
+function mountWaPage(){
+  var st = document.getElementById("wa_status");
+  root.querySelector('[data-action="wa-add"]').addEventListener("click", function(){
+    var ta = document.getElementById("wa_text"), found = waParse(ta.value);
+    if(!found.length){ st.textContent = "⚠️ কোনো সিরিয়ালের বার্তা পাওয়া যায়নি। 'সিরিয়াল অনুরোধ — ...' লেখাসহ পুরো বার্তা পেস্ট করুন।"; return; }
+    var list = waLoad(), added = 0;
+    found.forEach(function(r){
+      var dup = list.some(function(x){ return x.phone===r.phone && x.sentAt===r.sentAt && x.name===r.name; });
+      if(!dup){ list.push(r); added++; }
+    });
+    saveKey(WA_KEY, list); state.tab = "wa"; render();
+    var s2 = document.getElementById("wa_status"); if(s2) s2.textContent = "✅ "+added+"টি নতুন যোগ হয়েছে"+(found.length-added?" ("+(found.length-added)+"টি আগেই ছিল)":"")+"। মোট: "+list.length;
+  });
+  var x = root.querySelector('[data-action="wa-xlsx"]'); if(x) x.addEventListener("click", function(){ waDownload(); st.textContent = "✅ Excel ফাইল ডাউনলোড হয়েছে।"; });
+  var c = root.querySelector('[data-action="wa-clear"]'); if(c) c.addEventListener("click", function(){ if(confirm("তালিকার সব সিরিয়াল মুছে ফেলবেন?")){ saveKey(WA_KEY, []); render(); } });
+  root.querySelectorAll('[data-action="wa-del"]').forEach(function(b){ b.addEventListener("click", function(){ var id=b.getAttribute("data-id"); saveKey(WA_KEY, waLoad().filter(function(r){ return r.id!==id; })); render(); }); });
+}
+
+
+/* ================= অনলাইন সিরিয়াল (ওয়েবসাইট → Google Sheet → অ্যাপ) ================= */
+var ONL_HEAD = ["সিরিয়াল","রোগীর নাম","বয়স","মোবাইল","ডাক্তার","আসার তারিখ","আসার সময়","প্রয়োজন","পাঠানোর সময়","নোট","অবস্থা"];
+function onlCfg(){ var c = loadKey("online-cfg", {}); return { url:(c&&c.url)||"", key:(c&&c.key)||"" }; }
+function onlRowsOut(list){
+  return list.map(function(r){ return [Number(r.serial)||0, String(r.name||""), String(r.age||""), String(r.phone||""), String(r.doctor||""), String(r.date||""), String(r.time||""), String(r.type||""), String(r.sentAt||""), String(r.note||""), String(r.status||"")]; });
+}
+function onlJsonp(url, params, cb){
+  var name = "__on"+Date.now()+Math.floor(Math.random()*1000), sc = document.createElement("script"), fin = false;
+  var timer = setTimeout(function(){ if(fin) return; clean(); cb(new Error("timeout")); }, 25000);
+  function clean(){ fin = true; clearTimeout(timer); try{ delete window[name]; }catch(e){ window[name] = undefined; } if(sc.parentNode) sc.parentNode.removeChild(sc); }
+  window[name] = function(j){ if(fin) return; clean(); cb(null, j); };
+  sc.onerror = function(){ if(fin) return; clean(); cb(new Error("load")); };
+  var q = Object.keys(params).map(function(k){ return encodeURIComponent(k)+"="+encodeURIComponent(params[k]); }).join("&");
+  sc.src = url + (url.indexOf("?")<0 ? "?" : "&") + q + "&cb=" + name;
+  document.head.appendChild(sc);
+}
+function onlFetch(cb){
+  var c = onlCfg(), dateSel = document.getElementById("onl_date"), all = document.getElementById("onl_all");
+  onlJsonp(c.url, { key:c.key, date:(all && all.checked ? "all" : (dateSel ? dateSel.value : todayStr())) }, function(err, j){
+    if(err) return cb(err);
+    if(!j || !j.ok) return cb(new Error(j && j.error ? j.error : "fail"));
+    cb(null, j.rows||[]);
+  });
+}
+function renderOnlinePage(){
+  var c = onlCfg(), list = state.ui.onlRows || [];
+  var rows = list.map(function(r){
+    return '<tr><td><b>'+esc(r.serial)+'</b></td><td>'+esc(r.name)+'</td><td>'+esc(r.age)+'</td><td>'+esc(r.phone)+'</td><td>'+esc(r.doctor)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.note)+'</td></tr>';
+  }).join("");
+  return (
+    '<div>'+
+      sectionTitle("অনলাইন সিরিয়াল", "ওয়েবসাইট থেকে আসা সিরিয়াল — স্বয়ংক্রিয় নম্বরসহ, ডাউনলোডযোগ্য")+
+      '<div class="card">'+
+        '<details '+(c.url&&c.key?"":"open")+'><summary style="cursor:pointer; font-weight:700;">⚙️ সংযোগ সেটিং (একবার দিলেই হবে)</summary>'+
+          '<div style="margin-top:8px;"><label class="tiny-muted">Google Apps Script ঠিকানা (…/exec)</label><input class="inp" id="onl_url" value="'+esc(c.url)+'" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;" /></div>'+
+          '<div style="margin-top:8px;"><label class="tiny-muted">স্টাফ কী (Apps Script-এ যে গোপন কী দিয়েছেন)</label><input class="inp" id="onl_key" type="password" value="'+esc(c.key)+'" style="width:100%;" /></div>'+
+          '<button class="btn-secondary" data-action="onl-save" style="margin-top:8px;">💾 সেভ</button>'+
+        '</details>'+
+        '<div class="toolbar" style="margin-top:12px;">'+
+          '<input type="date" class="inp" id="onl_date" value="'+esc(state.ui.onlDate||todayStr())+'" style="width:auto;" />'+
+          '<label style="display:flex; align-items:center; gap:6px; font-size:14px;"><input type="checkbox" id="onl_all" '+(state.ui.onlAll?"checked":"")+' /> সব তারিখ</label>'+
+          '<button class="btn-primary" data-action="onl-load">🔄 সিরিয়াল আনুন</button>'+
+          '<button class="btn-primary" data-action="onl-xlsx" '+(list.length?"":"disabled")+'>⬇ Excel (.xlsx)</button>'+
+        '</div>'+
+        '<div id="onl_status" class="tiny-muted" style="margin-top:8px;">'+(state.ui.onlMsg||"")+'</div>'+
+      '</div>'+
+      (list.length ? '<div class="card" style="overflow-x:auto; margin-top:12px;"><table class="tbl" style="width:100%; font-size:13.5px;"><thead><tr><th>সিরিয়াল</th><th>নাম</th><th>বয়স</th><th>মোবাইল</th><th>ডাক্তার</th><th>তারিখ</th><th>সময়</th><th>প্রয়োজন</th><th>নোট</th></tr></thead><tbody>'+rows+'</tbody></table></div>' : '')+
+    '</div>'
+  );
+}
+function mountOnlinePage(){
+  var st = function(t){ state.ui.onlMsg = t; var e = document.getElementById("onl_status"); if(e) e.textContent = t; };
+  var sv = root.querySelector('[data-action="onl-save"]');
+  sv.addEventListener("click", function(){ saveKey("online-cfg", { url:document.getElementById("onl_url").value.trim(), key:document.getElementById("onl_key").value.trim() }); st("✅ সংযোগ সেটিং সেভ হয়েছে।"); });
+  document.getElementById("onl_date").addEventListener("change", function(e){ state.ui.onlDate = e.target.value; });
+  document.getElementById("onl_all").addEventListener("change", function(e){ state.ui.onlAll = e.target.checked; });
+  root.querySelector('[data-action="onl-load"]').addEventListener("click", function(){
+    var u = document.getElementById("onl_url").value.trim(), k = document.getElementById("onl_key").value.trim();
+    if(!u || !k){ st("⚠️ আগে সংযোগ সেটিং (ঠিকানা ও কী) দিন।"); return; }
+    saveKey("online-cfg", { url:u, key:k }); state.ui.onlDate = document.getElementById("onl_date").value; state.ui.onlAll = document.getElementById("onl_all").checked;
+    st("আনা হচ্ছে…");
+    onlFetch(function(err, rows){
+      if(err){ st("⚠️ আনা যায়নি — ইন্টারনেট, ঠিকানা বা কী ঠিক আছে কি না দেখুন।"); return; }
+      rows.sort(function(a,b){ return (String(a.date)+String(a.doctor)).localeCompare(String(b.date)+String(b.doctor)) || (Number(a.serial)-Number(b.serial)); });
+      state.ui.onlRows = rows; state.ui.onlMsg = "✅ "+rows.length+"টি সিরিয়াল পাওয়া গেছে।"; state.tab = "onl"; render();
+    });
+  });
+  var x = root.querySelector('[data-action="onl-xlsx"]');
+  if(x) x.addEventListener("click", function(){
+    var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+    var blob = xlsxBlob("অনলাইন সিরিয়াল", ONL_HEAD, onlRowsOut(state.ui.onlRows||[]));
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "online-serial-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+".xlsx";
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    st("✅ Excel ফাইল ডাউনলোড হয়েছে।");
+  });
+}
+
 function ensureXLSX(onReady, onError){
   if(window.XLSX){ onReady(); return; }
   var statusEl = document.getElementById("ex_status");
