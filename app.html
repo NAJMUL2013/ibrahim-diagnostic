@@ -2551,8 +2551,19 @@ function onlFetch(cb){
 function renderOnlinePage(){
   var c = onlCfg(), list = state.ui.onlRows || [];
   var rows = list.map(function(r){
-    return '<tr><td><b>'+esc(r.serial)+'</b></td><td>'+esc(r.name)+'</td><td>'+esc(r.age)+'</td><td>'+esc(r.phone)+'</td><td>'+esc(r.doctor)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.note)+'</td></tr>';
+    return '<tr><td><b>'+esc(r.serial)+'</b></td><td>'+esc(r.name)+'</td><td>'+esc(r.age)+'</td><td><a href="tel:'+esc(r.phone)+'">'+esc(r.phone)+'</a></td><td>'+esc(r.doctor)+'</td><td>'+esc(r.date)+'</td><td>'+esc(r.time)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.note)+'</td></tr>';
   }).join("");
+  var cards = list.map(function(r){
+    return '<div class="onl-card"><div class="onl-no">'+esc(r.serial)+'</div><div class="onl-body">'+
+      '<div class="onl-name">'+esc(r.name)+(r.age?' <span class="onl-age">('+esc(r.age)+' বছর)</span>':'')+'</div>'+
+      '<div class="onl-line">📞 <a href="tel:'+esc(r.phone)+'">'+esc(r.phone)+'</a></div>'+
+      '<div class="onl-line">🗓️ '+esc(r.date)+(r.time?' • '+esc(r.time):'')+'</div>'+
+      (r.doctor?'<div class="onl-line">👨‍⚕️ '+esc(r.doctor)+'</div>':'')+
+      '<div class="onl-line">📋 '+esc(r.type)+'</div>'+
+      (r.note?'<div class="onl-line onl-note">📝 '+esc(r.note)+'</div>':'')+
+    '</div></div>';
+  }).join("");
+  var css = '<style>.onl-cards{display:none}.onl-card{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid #E1E8E8}.onl-card:last-child{border-bottom:0}.onl-no{flex:0 0 46px;height:46px;border-radius:12px;background:#0B6E6E;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center}.onl-body{flex:1;min-width:0}.onl-name{font-weight:800;font-size:17px}.onl-age{font-weight:500;color:#5b6b6b;font-size:14px}.onl-line{font-size:14.5px;margin-top:3px;word-break:break-word}.onl-line a{color:#0B6E6E;font-weight:700;text-decoration:none}.onl-note{color:#8a4b00}@media (max-width:700px){.onl-tablewrap{display:none!important}.onl-cards{display:block}}</style>';
   return (
     '<div>'+
       sectionTitle("অনলাইন সিরিয়াল", "ওয়েবসাইট থেকে আসা সিরিয়াল — স্বয়ংক্রিয় নম্বরসহ, ডাউনলোডযোগ্য")+
@@ -2570,7 +2581,8 @@ function renderOnlinePage(){
         '</div>'+
         '<div id="onl_status" class="tiny-muted" style="margin-top:8px;">'+(state.ui.onlMsg||"")+'</div>'+
       '</div>'+
-      (list.length ? '<div class="card" style="overflow-x:auto; margin-top:12px;"><table class="tbl" style="width:100%; font-size:13.5px;"><thead><tr><th>সিরিয়াল</th><th>নাম</th><th>বয়স</th><th>মোবাইল</th><th>ডাক্তার</th><th>তারিখ</th><th>সময়</th><th>প্রয়োজন</th><th>নোট</th></tr></thead><tbody>'+rows+'</tbody></table></div>' : '')+
+      css+
+      (list.length ? '<div class="card onl-tablewrap" style="overflow-x:auto; margin-top:12px;"><table class="tbl" style="width:100%; font-size:13.5px;"><thead><tr><th>সিরিয়াল</th><th>নাম</th><th>বয়স</th><th>মোবাইল</th><th>ডাক্তার</th><th>তারিখ</th><th>সময়</th><th>প্রয়োজন</th><th>নোট</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="card onl-cards" style="margin-top:12px;">'+cards+'</div>' : '')+
     '</div>'
   );
 }
