@@ -2622,7 +2622,7 @@ function mountWaPage(){
 
 /* ================= অনলাইন সিরিয়াল (ওয়েবসাইট → Google Sheet → অ্যাপ) ================= */
 var ONL_HEAD = ["সিরিয়াল","রোগীর নাম","বয়স","মোবাইল","ডাক্তার","আসার তারিখ","আসার সময়","প্রয়োজন","পাঠানোর সময়","নোট","অবস্থা"];
-function onlCfg(){ var c = loadKey("online-cfg", {}); return { url:(c&&c.url)||"", key:(c&&c.key)||"" }; }
+function onlCfg(){ var c = loadKey("online-cfg", {}); return { url:(c&&c.url)||"https://script.google.com/macros/s/AKfycbymVZ6W7-CiqM3vL1munMqc3_wE7lb7pWvqLWl6O0s8fWRbobDLAd8uCHErkaza5Hf2/exec", key:(c&&c.key)||"" }; }
 function onlRowsOut(list){
   return list.map(function(r){ return [Number(r.serial)||0, String(r.name||""), String(r.age||""), String(r.phone||""), String(r.doctor||""), String(r.date||""), String(r.time||""), String(r.type||""), String(r.sentAt||""), String(r.note||""), String(r.status||"")]; });
 }
@@ -2674,6 +2674,7 @@ function renderOnlinePage(){
           '<label style="display:flex; align-items:center; gap:6px; font-size:14px;"><input type="checkbox" id="onl_all" '+(state.ui.onlAll?"checked":"")+' /> সব তারিখ</label>'+
           '<button class="btn-primary" data-action="onl-load">🔄 সিরিয়াল আনুন</button>'+
           '<button class="btn-primary" data-action="onl-xlsx" '+(list.length?"":"disabled")+'>⬇ Excel (.xlsx)</button>'+
+          '<button class="btn-secondary" data-action="onl-del" style="border-color:#C0392B;color:#C0392B;">🗑️ পুরনো সিরিয়াল মুছুন</button>'+
         '</div>'+
         '<div id="onl_status" class="tiny-muted" style="margin-top:8px;">'+(state.ui.onlMsg||"")+'</div>'+
       '</div>'+
@@ -2697,6 +2698,21 @@ function mountOnlinePage(){
       if(err){ st("⚠️ আনা যায়নি — ইন্টারনেট, ঠিকানা বা কী ঠিক আছে কি না দেখুন।"); return; }
       rows.sort(function(a,b){ return (String(a.date)+String(a.doctor)).localeCompare(String(b.date)+String(b.doctor)) || (Number(a.serial)-Number(b.serial)); });
       state.ui.onlRows = rows; state.ui.onlMsg = "✅ "+rows.length+"টি সিরিয়াল পাওয়া গেছে।"; state.tab = "onl"; render();
+    });
+  });
+  var dl = root.querySelector('[data-action="onl-del"]');
+  if(dl) dl.addEventListener("click", function(){
+    var c = onlCfg(); if(!c.url || !c.key){ st("⚠️ আগে সংযোগ সেটিং (ঠিকানা ও কী) দিন।"); return; }
+    var today = todayStr();
+    if(!confirm("আজকের ("+today+") আগের সব অনলাইন সিরিয়াল Google Sheet থেকে চিরতরে মুছে যাবে।\n\nআগে Excel ডাউনলোড করে রেখেছেন তো? মুছবেন?")) return;
+    if(!confirm("আবার নিশ্চিত করুন: পুরনো সব সিরিয়াল মুছে ফেলা হবে। এটি ফেরানো যাবে না।")) return;
+    st("মোছা হচ্ছে…");
+    onlJsonp(c.url, { key:c.key, action:"purge", before:today }, function(err, j){
+      if(err){ st("⚠️ মোছা যায়নি — ইন্টারনেট বা ঠিকানা দেখুন।"); return; }
+      if(!j || !j.ok){ st("⚠️ মোছা যায়নি ("+((j&&j.error)||"fail")+")"); return; }
+      if(typeof j.deleted === "undefined"){ st("⚠️ Google Script পুরনো কোডে আছে। নতুন কোড বসিয়ে 'New version' ডিপ্লয় করুন।"); return; }
+      state.ui.onlRows = (state.ui.onlRows||[]).filter(function(r){ return String(r.date) >= today; });
+      state.ui.onlMsg = "✅ "+j.deleted+"টি পুরনো সিরিয়াল মুছে ফেলা হয়েছে।"; state.tab = "onl"; render();
     });
   });
   var x = root.querySelector('[data-action="onl-xlsx"]');
