@@ -142,6 +142,7 @@ var TAB_PERMISSIONS = {
   list: [ROLES.ADMIN, ROLES.RECEPTION, ROLES.LAB],
   doctorvisit: [ROLES.ADMIN, ROLES.RECEPTION],
   board: [ROLES.ADMIN, ROLES.RECEPTION, ROLES.LAB],
+  install: [ROLES.ADMIN, ROLES.RECEPTION, ROLES.LAB],
   tests: [ROLES.ADMIN],
   doctors: [ROLES.ADMIN],
   exportp: [ROLES.ADMIN],
@@ -548,6 +549,7 @@ var SIDEBAR_ITEMS = [
   {key:"list", label:"রোগী তালিকা ও রিপোর্ট", icon:"📋", badgeKey:"pending"},
   {key:"doctorvisit", label:"ডাক্তার ভিজিট / সিরিয়াল", icon:"🧑‍⚕️"},
   {key:"board", label:"সিরিয়াল বোর্ড", icon:"📣"},
+  {key:"install", label:"মোবাইলে অ্যাপ ইনস্টল", icon:"📲"},
   {key:"tests", label:"টেস্ট তালিকা", icon:"🧪"},
   {key:"doctors", label:"ডাক্তার ও কমিশন", icon:"🩺"},
   {key:"exportp", label:"রিপোর্ট এক্সপোর্ট", icon:"⬇️"},
@@ -580,6 +582,7 @@ function renderShell(){
   else if(state.tab==="exportp") content = renderExport();
   else if(state.tab==="wa") content = renderWaPage();
   else if(state.tab==="onl") content = renderOnlinePage();
+  else if(state.tab==="install") content = renderInstallPage();
   else if(state.tab==="tokens") content = renderTokenPrint();
   else if(state.tab==="users") content = renderUsers();
   else if(state.tab==="backup") content = renderBackup();
@@ -630,6 +633,7 @@ function mountShell(){
   else if(state.tab==="exportp") mountExport();
   else if(state.tab==="wa") mountWaPage();
   else if(state.tab==="onl") mountOnlinePage();
+  else if(state.tab==="install") mountInstallPage();
   else if(state.tab==="tokens") mountTokenPrint();
   else if(state.tab==="users") mountUsers();
   else if(state.tab==="backup") mountBackup();
@@ -1487,6 +1491,8 @@ function renderQueueBoard(){
       renderOneBoard("ল্যাব / প্যাথলজি সিরিয়াল", todaysPatients(), state.queueState, "queue", canControl)+
       '<div style="margin-top:32px;"></div>'+
       renderOneBoard("ডাক্তার ভিজিট সিরিয়াল", todaysVisits(), state.visitQueueState, "visit-queue", canControl)+
+      '<div style="margin-top:32px;"></div>'+
+      boardOnlHtml()+
     '</div>'
   );
 }
@@ -1521,6 +1527,7 @@ function renderOneBoard(title, items, queueState, prefix, canControl){
   );
 }
 function mountQueueBoard(){
+  mountBoardOnl();
   var labNext = root.querySelector('[data-action="queue-next"]');
   if(labNext) labNext.addEventListener("click", function(){ setQueueCurrent(state.queueState.current+1); render(); });
   var labReset = root.querySelector('[data-action="queue-reset"]');
@@ -1529,6 +1536,95 @@ function mountQueueBoard(){
   if(visitNext) visitNext.addEventListener("click", function(){ setVisitQueueCurrent(state.visitQueueState.current+1); render(); });
   var visitReset = root.querySelector('[data-action="visit-queue-reset"]');
   if(visitReset) visitReset.addEventListener("click", function(){ setVisitQueueCurrent(0); render(); });
+}
+
+
+/* ================= বোর্ডে অনলাইন সিরিয়াল ================= */
+var boardOnlTimer = null;
+function boardOnlHtml(){
+  var c = onlCfg(), b = state.ui.boardOnl || {};
+  var head = sectionTitle("🌐 অনলাইন সিরিয়াল (আজ)", "ওয়েবসাইট থেকে আসা সিরিয়াল — প্রতি ১ মিনিটে নিজে হালনাগাদ হয়");
+  if(!c.url) return head+'<div class="card">সংযোগ দেওয়া নেই। "🗓️ অনলাইন সিরিয়াল" ট্যাবে ঠিকানা ও কী সেভ করুন।</div>';
+  var rows = (b.rows||[]).slice().sort(function(x,y){ return String(x.doctor).localeCompare(String(y.doctor)) || (Number(x.serial)-Number(y.serial)); });
+  var body = !b.rows ? '<div class="card">⏳ লোড হচ্ছে…</div>' : rows.length===0 ? emptyState("আজকের জন্য কোনো অনলাইন সিরিয়াল নেই।") :
+    '<div class="bonl-list">'+rows.map(function(r){
+      return '<div class="bonl-card"><div class="bonl-no">'+esc(r.serial)+'</div><div class="bonl-body"><div class="bonl-name">'+esc(r.name)+(r.age?' <span class="bonl-age">('+esc(r.age)+')</span>':'')+'</div>'+
+        '<div class="bonl-line">'+(r.time?'🕒 '+esc(r.time)+' · ':'')+(r.doctor?'👨‍⚕️ '+esc(r.doctor):'')+'</div>'+
+        '<div class="bonl-line">📞 <a href="tel:'+esc(r.phone)+'">'+esc(r.phone)+'</a> · 📋 '+esc(r.type)+'</div></div></div>';
+    }).join("")+'</div>';
+  return head+
+    '<style>.bonl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.bonl-card{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #E1E8E8;border-radius:12px;padding:12px}.bonl-no{flex:0 0 46px;height:46px;border-radius:50%;background:#0F766E;color:#fff;font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center}.bonl-name{font-weight:700;font-size:16px}.bonl-age{font-weight:400;opacity:.7}.bonl-line{font-size:14px;margin-top:3px}</style>'+
+    '<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;"><button class="btn-secondary" data-action="bonl-refresh">🔄 এখনই হালনাগাদ</button><span id="bonl_msg" style="font-size:13px;opacity:.8;">'+esc(b.msg||"")+'</span></div>'+
+    '<div id="bonl_box">'+body+'</div>';
+}
+function boardOnlLoad(){
+  var c = onlCfg(); if(!c.url) return;
+  var msg = document.getElementById("bonl_msg"); if(msg) msg.textContent = "হালনাগাদ হচ্ছে…";
+  onlJsonp(c.url, { key:c.key, date:todayStr() }, function(err, j){
+    var b = state.ui.boardOnl = state.ui.boardOnl || {};
+    if(err || !j || !j.ok){ b.msg = "⚠️ আনা যায়নি ("+(err?err.message:(j&&j.error)||"fail")+")"; }
+    else { b.rows = j.rows||[]; var d=new Date(); b.msg = "✅ "+b.rows.length+"টি • "+d.getHours()+":"+("0"+d.getMinutes()).slice(-2)+" এ হালনাগাদ"; }
+    if(state.tab!=="board") return;
+    var box = document.getElementById("bonl_box");
+    if(!box) return;
+    var tmp = document.createElement("div"); tmp.innerHTML = boardOnlHtml();
+    var nb = tmp.querySelector("#bonl_box"), nm = tmp.querySelector("#bonl_msg");
+    if(nb) box.innerHTML = nb.innerHTML;
+    var m2 = document.getElementById("bonl_msg"); if(m2 && nm) m2.textContent = nm.textContent;
+  });
+}
+function mountBoardOnl(){
+  if(boardOnlTimer){ clearInterval(boardOnlTimer); boardOnlTimer = null; }
+  if(!onlCfg().url) return;
+  var r = root.querySelector('[data-action="bonl-refresh"]'); if(r) r.addEventListener("click", boardOnlLoad);
+  boardOnlLoad();
+  boardOnlTimer = setInterval(function(){
+    if(state.tab!=="board" || !document.getElementById("bonl_box")){ clearInterval(boardOnlTimer); boardOnlTimer=null; return; }
+    boardOnlLoad();
+  }, 60000);
+}
+
+/* ================= অ্যাপ ইনস্টল ================= */
+var deferredInstall = null;
+window.addEventListener("beforeinstallprompt", function(e){ e.preventDefault(); deferredInstall = e; if(state && state.tab==="install") render(); });
+window.addEventListener("appinstalled", function(){ deferredInstall = null; if(state && state.tab==="install") render(); });
+function appInstallUrl(){ return location.href.split("#")[0].split("?")[0].replace(/\/[^\/]*$/, "/app.html"); }
+function isStandalone(){ return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true; }
+function renderInstallPage(){
+  var url = appInstallUrl(), ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var msg = "ইব্রাহিম ডায়াগনস্টিক সেন্টারের স্টাফ অ্যাপ: "+url+"\nফোনের Chrome-এ খুলে ⋮ মেনু → 'Install app' / 'Add to Home screen' চাপুন।";
+  return (
+    '<div>'+sectionTitle("📲 মোবাইলে অ্যাপ ইনস্টল", "স্টাফদের ফোনে হোম স্ক্রিনে অ্যাপ আইকন বসান")+
+    '<div class="card">'+
+      (isStandalone() ? '<p style="font-size:16px;"><b>✅ এই ফোনে অ্যাপ ইতিমধ্যে ইনস্টল করা আছে।</b></p>' :
+        '<button class="btn-primary" data-action="inst-now" style="font-size:17px;padding:14px 20px;width:100%;" '+(deferredInstall?"":"disabled")+'>📲 এই ফোনে এখনই ইনস্টল করুন</button>'+
+        (deferredInstall ? '' : '<p style="font-size:13px;opacity:.8;margin-top:8px;">বাটন চালু না হলে নিচের ধাপগুলো অনুসরণ করুন।</p>'))+
+    '</div>'+
+    '<div class="card" style="margin-top:12px;"><h3 style="margin-top:0;">'+(ios?'🍎 iPhone (Safari)':'🤖 Android (Chrome)')+'</h3>'+
+      (ios ? '<ol style="line-height:1.9;"><li>Safari-তে অ্যাপের ঠিকানা খুলুন</li><li>নিচে <b>Share ⬆️</b> চাপুন</li><li><b>Add to Home Screen</b> চাপুন</li><li><b>Add</b> চাপুন</li></ol>' :
+        '<ol style="line-height:1.9;"><li>Chrome-এ অ্যাপের ঠিকানা খুলুন</li><li>উপরে ডানে <b>⋮</b> মেনু চাপুন</li><li><b>Install app</b> (বা <b>Add to Home screen</b>) চাপুন</li><li><b>Install</b> চাপুন — হোম স্ক্রিনে আইকন আসবে</li></ol>')+
+    '</div>'+
+    '<div class="card" style="margin-top:12px;"><h3 style="margin-top:0;">স্টাফদের ইনস্টল লিংক পাঠান</h3>'+
+      '<input class="inp" id="inst_url" readonly value="'+esc(url)+'" style="width:100%;" />'+
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;"><button class="btn-primary" data-action="inst-wa">💬 WhatsApp-এ পাঠান</button><button class="btn-secondary" data-action="inst-copy">📋 লিংক কপি</button></div>'+
+      '<div id="inst_st" style="margin-top:8px;font-size:13px;"></div>'+
+    '</div></div>'
+  );
+}
+function mountInstallPage(){
+  var url = appInstallUrl(), st = document.getElementById("inst_st");
+  var msg = "ইব্রাহিম ডায়াগনস্টিক সেন্টারের স্টাফ অ্যাপ: "+url+"\nফোনের Chrome-এ খুলে ⋮ মেনু → 'Install app' / 'Add to Home screen' চাপুন।";
+  var n = root.querySelector('[data-action="inst-now"]');
+  if(n) n.addEventListener("click", function(){ if(!deferredInstall) return; deferredInstall.prompt(); deferredInstall.userChoice.then(function(){ deferredInstall = null; render(); }); });
+  var w = root.querySelector('[data-action="inst-wa"]');
+  if(w) w.addEventListener("click", function(){ window.open("https://wa.me/?text="+encodeURIComponent(msg), "_blank"); });
+  var c = root.querySelector('[data-action="inst-copy"]');
+  if(c) c.addEventListener("click", function(){
+    var i = document.getElementById("inst_url"); i.select();
+    var ok=false; try{ ok = document.execCommand("copy"); }catch(e){}
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(function(){ st.textContent="✅ কপি হয়েছে"; }, function(){ st.textContent = ok?"✅ কপি হয়েছে":"লিংকটি চেপে ধরে কপি করুন"; }); }
+    else st.textContent = ok?"✅ কপি হয়েছে":"লিংকটি চেপে ধরে কপি করুন";
+  });
 }
 
 /* ================= TEST CATALOG ================= */
