@@ -92,6 +92,28 @@ footer a{ color:#fff; font-weight:700; }
 .fab a{ display:flex; align-items:center; gap:8px; background:var(--accent); color:#fff; padding:13px 18px; border-radius:999px; font-weight:800; box-shadow:0 10px 26px rgba(0,0,0,.3); }
 @media (max-width:760px){ .fab{ display:block; } }
 </style>
+<script>
+/* Facebook/Messenger/Instagram এর ভেতরের ব্রাউজার থেকে সরাসরি Chrome-এ খোলা */
+(function(){
+  var ua = navigator.userAgent||"";
+  if(!/FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger/i.test(ua)) return;
+  var clean = location.href.replace(/^https?:\/\//,"").split("#")[0];
+  var isAndroid = /Android/i.test(ua);
+  var intent = "intent://"+clean+"#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url="+encodeURIComponent(location.href)+";end";
+  window.__openChrome = function(){ location.href = intent; };
+  if(isAndroid){
+    try{ if(!sessionStorage.getItem("chromeTried")){ sessionStorage.setItem("chromeTried","1"); location.replace(intent); } }catch(e){ location.replace(intent); }
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    var d = document.createElement("div");
+    d.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#C0392B;color:#fff;padding:12px 14px;font-size:16px;text-align:center;box-shadow:0 -2px 10px rgba(0,0,0,.3)";
+    d.innerHTML = isAndroid ?
+      '⚠️ সিরিয়াল পাঠাতে Chrome-এ খুলুন<br><button style="margin-top:8px;padding:10px 18px;font-size:17px;font-weight:700;border:0;border-radius:10px;background:#fff;color:#C0392B" onclick="__openChrome()">🌐 Chrome-এ খুলুন</button>' :
+      '⚠️ সিরিয়াল পাঠাতে উপরের ⋯ মেনু থেকে <b>Open in Safari</b> চাপুন';
+    document.body.appendChild(d);
+  });
+})();
+</script>
 </head>
 <body>
 
